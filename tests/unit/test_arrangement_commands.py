@@ -91,6 +91,32 @@ class TestGetArrangementInfoCommand:
 
         mock_ableton.send_command.assert_any_call("get_cue_points")
 
+    @patch('MCP_Server.server._get_time_signature', return_value=(4, 4))
+    @patch('MCP_Server.server.get_ableton_connection')
+    def test_get_cue_points_renders_names(self, mock_conn, mock_ts):
+        """get_cue_points formatter should render the cue names verbatim, not strip them.
+
+        Regression test for the get_cue_points readback path: pairs with the
+        Remote Script fix that ensures _create_cue_point actually applies the
+        supplied name (otherwise Live's auto-numbered defaults leak through).
+        """
+        mock_ableton = MagicMock()
+        mock_ableton.send_command.return_value = {
+            "cue_points": [
+                {"name": "Intro", "time": 0.0},
+                {"name": "Verse", "time": 16.0},
+                {"name": "Chorus", "time": 32.0},
+            ]
+        }
+        mock_conn.return_value = mock_ableton
+
+        from MCP_Server.server import get_cue_points
+        result = get_cue_points(MagicMock())
+
+        assert '"Intro"' in result
+        assert '"Verse"' in result
+        assert '"Chorus"' in result
+
 
 class TestSetSongTimeCommand:
     """Test set_song_time command construction."""

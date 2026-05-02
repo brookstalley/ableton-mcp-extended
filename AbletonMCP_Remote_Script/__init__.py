@@ -1261,6 +1261,13 @@ class AbletonMCP(ControlSurface):
                     raise ValueError("Cue point already exists at this position: " + cp.name)
             self._song.current_song_time = time
             self._song.set_or_delete_cue()
+            # set_or_delete_cue assigns Live's auto-numbered default name ("1", "2", ...).
+            # Override with the supplied name so it round-trips through get_cue_points.
+            if name:
+                for cp in self._song.cue_points:
+                    if abs(cp.time - time) < 0.01:
+                        cp.name = name
+                        break
             return {"time": time, "name": name}
         except Exception as e:
             self.log_message("Error creating cue point: " + str(e))
