@@ -95,3 +95,49 @@ class TestGetCategories:
         # Each category should contain parameter name prefixes for grouping
         cats = get_categories("Serum")
         assert "Osc A" in cats["Oscillator A"]
+
+
+class TestServerImportPath:
+    """Regression: server.py must self-add the repo root to sys.path so its
+    deferred `from MCP_Server.plugin_aliases import ...` calls resolve when
+    the server is launched as a script (`python /path/MCP_Server/server.py`).
+    Without this, get_device_parameters and set_device_parameter fail at
+    runtime with `No module named 'MCP_Server'` even though every other
+    tool works fine on the same tracks/devices."""
+
+    def test_repo_root_added_to_sys_path(self):
+        # Importing the server module triggers the path manipulation.
+        # Mock mcp framework deps the same way other test files do, so
+        # importing MCP_Server.server doesn't fail on missing mcp pkg.
+        from unittest.mock import MagicMock
+        sys.modules.setdefault('mcp', MagicMock())
+        sys.modules.setdefault('mcp.server', MagicMock())
+        _fastmcp = MagicMock()
+        _fastmcp.FastMCP.return_value.tool.return_value = lambda fn: fn
+        sys.modules.setdefault('mcp.server.fastmcp', _fastmcp)
+
+        from MCP_Server import server  # noqa: F401
+
+        repo_root = os.path.abspath(os.path.join(
+            os.path.dirname(__file__), '..', '..'))
+        assert repo_root in sys.path, (
+            "Expected repo root on sys.path after importing MCP_Server.server"
+        )
+
+    def test_deferred_plugin_aliases_import_resolves(self):
+        # The exact import shape used inside get_device_parameters and
+        # set_device_parameter must resolve after server.py has been loaded.
+        from unittest.mock import MagicMock
+        sys.modules.setdefault('mcp', MagicMock())
+        sys.modules.setdefault('mcp.server', MagicMock())
+        _fastmcp = MagicMock()
+        _fastmcp.FastMCP.return_value.tool.return_value = lambda fn: fn
+        sys.modules.setdefault('mcp.server.fastmcp', _fastmcp)
+
+        from MCP_Server import server  # noqa: F401
+        import importlib
+
+        mod = importlib.import_module("MCP_Server.plugin_aliases")
+        assert hasattr(mod, "resolve_alias")
+        assert hasattr(mod, "get_alias_for_param")
+        assert hasattr(mod, "get_categories")

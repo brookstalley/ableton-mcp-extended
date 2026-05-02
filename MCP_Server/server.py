@@ -1,4 +1,17 @@
 # ableton_mcp_server.py
+import os
+import sys
+
+# Make MCP_Server importable as a package regardless of how the server is launched.
+# - When run directly (`python /path/MCP_Server/server.py`), only this file's dir is on
+#   sys.path, so `from MCP_Server.plugin_aliases import ...` fails.
+# - When imported by tests (`from MCP_Server.server import ...`), the repo root is
+#   already on sys.path so package-style imports work.
+# Adding the repo root unconditionally makes both modes resolve identically.
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 from mcp.server.fastmcp import FastMCP, Context
 import socket
 import json
